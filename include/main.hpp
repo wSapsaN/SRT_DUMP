@@ -14,9 +14,9 @@
 
 // Структура данных которые передает клиент
 struct Params {
-  char* URL;            // srt ссылка
-  char* filename;       // имя файла
-  char* ip_address;     // адрес сервера
+  std::string URL;            // srt ссылка
+  std::string filename;       // имя файла
+  std::string ip_address;     // адрес сервера
   uint16_t port;        // порт сервера
   unsigned int counter; // число пакетов которые примет программа
   bool err_state;       // состояние ошибки
