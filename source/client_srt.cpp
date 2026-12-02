@@ -21,7 +21,12 @@ int client_pull(const std::unique_ptr<Params>& param) {
         fprintf(stderr, "File name: %s\n", param->filename.c_str());
         return 1;
     }
-    
+
+    if (param->port == 0)
+    {
+        fprintf(stderr, "Ошибка в номере порта.\n");
+        return 1;
+    }
 
     // Инициализация библиотеки SRT
     if (srt_startup() < 0) {
