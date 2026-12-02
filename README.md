@@ -21,13 +21,35 @@
 Перед тем как собрать у вас должна быть установлена статическая библиотека srt.
 Можно компиляцию переделать и под динамическую сбороку.
 
+Нужа библиотека именно версии 1.5.х или выше, так как в 1.4.х есть баг в функции srt_connect.
+При подключении к недоступному сервису в из функции вылетает ошибка которая рушит весь код и выходит с аварийным выходом.
+
+Вот сборка статической srt библиотеки:
+
+```bash
+sudo apt install build-essential cmake libssl-dev pkgconf git
+
+git clone https://github.com/Haivision/srt.git
+cd srt
+git checkout v1.5.4
+
+cmake -B build \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DENABLE_SHARED=OFF \
+    -DENABLE_STATIC=ON \
+    -DOPENSSL_USE_STATIC_LIBS=ON
+
+cmake --build build -j$(nproc)
+sudo cmake --install build
+```
+
 Так я собираю данный проект на своей машине:
 
 ```bash
 user@pc:~/SRT_DUMP $ mkdir build && cd build
-user@pc:~/SRT_DUMP/build $ g++ ../source/main.cpp ../source/client_srt.cpp -static-libstdc++ -static-libgcc \
--I ../include -std=c++17 -lsrt -lssl -lcrypto \
--lpthread -ldl -Wall -g -O2 -o srt_dump
+user@pc:~/SRT_DUMP/build $ g++ -std=c++17 -O2 ../source/main.cpp ../source/client_srt.cpp -I ../include/ \
+    -I/usr/local/include -L/usr/local/lib \
+    -lsrt -lssl -lcrypto -lpthread -o srt_dump
 ```
 
 Скоро выйдет Dockerfile для сборки под ldd версии 2.31.
@@ -43,9 +65,9 @@ ffmpeg -re -i <mp4 file> -c copy -f mpegts "srt://127.0.0.1:2020?mode=listener"
 ```
 
 ```bash
-./srt_dump -u srt://127.0.0.1:2020 -c 20 -f video.ts # примет 20 пакетов и сохранит в video.ts
-./srt_dump -u srt://127.0.0.1:2020 -c 20 # примет 20 пакетов и сохранит в /dev/null
-./srt_dump -u srt://127.0.0.1:2020 # примет 5 пакетов и сохранит в /dev/null
+./srt_dump -u srt://127.0.0.1:2020 -s 20 -f video.ts # примет 20 мегабайт и направит их в video.ts
+./srt_dump -u srt://127.0.0.1:2020 -s 20 # примет 20 мегабайт и направит их в /dev/null
+./srt_dump -u srt://127.0.0.1:2020 # примет 5 мегабайт и направит их в /dev/null
 ```
 
 Пример того как это выглядит в живую:
