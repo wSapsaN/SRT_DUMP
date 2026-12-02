@@ -1,5 +1,7 @@
 #include "client_srt.hpp"
 
+#define MEGABYTE 1048576
+
 void tutorial() {
   // Подсказка использование программы
 
@@ -7,7 +9,7 @@ void tutorial() {
   printf("Обязательный параметр который принимает тулз:\n");
   printf("\t-u Ссылка на источник типа srt://127.0.0.1:2020\n");
   printf("\nНе обязательные флаги:\n");
-  printf("\t-c Количество принимаемых чанков. - По умолчанию 5\n");
+  printf("\t-s Количество принимаемых чанков в мегабайтах. - По умолчанию 1 мегабайт\n");
   printf("\t-f Имя файла в который записывается полезная нагрузка. - По умолчанию /dev/null\n");
 }
 
@@ -215,7 +217,7 @@ bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
   // В случае успеха возвращает 0, иначе 1.
 
   for (int i = 1; i < argc; i++) {
-    if (std::strcmp(argv[i], "-u") == 0) {
+    if (std::strcmp(argv[i], "-u") == 0 && param->URL.empty()) {
       if (argc == (i+1) || argv[i+1][0] == '-') continue;
 
       if (check_url(param, argv[i+1]) == 0) {
@@ -230,15 +232,15 @@ bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
         param->err_state = 1;
         return 1;
       }
-    } else if (std::strcmp(argv[i], "-c") == 0) {
+    } else if (std::strcmp(argv[i], "-s") == 0 && !param->counter) {
       if (argc == (i+1) || argv[i+1][0] == '-') continue;
 
       char* end = nullptr;
       long value = std::strtol(argv[i+1], &end, 10);
       if (end != argv[i+1] && *end == '\0') {
-        param->counter = static_cast<int>(value);
+        param->counter = static_cast<int>(value) * MEGABYTE;
       }
-    } else if (std::strcmp(argv[i], "-f") == 0) {
+    } else if (std::strcmp(argv[i], "-f") == 0 && param->filename.empty()) {
       if (argc == (i+1) || argv[i+1][0] == '-') continue;
 
       param->filename = argv[i+1];
@@ -264,7 +266,7 @@ int main(int argc, char* argv[]) {
   p->err_state = 0;
  
   // парсим аргументы
-  pars_argv(p, argc, argv);
+  if (pars_argv(p, argc, argv)) { return 1; }
 
   // если где то произошла ошибка,
   // то очищаем кучу и завершаем выполнения кода.
@@ -287,11 +289,11 @@ int main(int argc, char* argv[]) {
 
   // если число итераций не указано,
   // то устанавливаем значение по умолчанию
-  if (p->counter == 0) { p->counter = 1024; }
+  if (p->counter == 0) { p->counter = MEGABYTE; } // значение по умолчанию 1 мегабайт
 
   // отладка
-  printf("%s -> %s\n", p->URL.c_str(), p->filename.c_str());
-  printf("%d\n", p->counter);
+  // printf("%s -> %s\n", p->URL.c_str(), p->filename.c_str());
+  // printf("%d\n", p->counter);
 
   // вызываем клиента и передаем ему структуру с данными
   // для получения srt потока.
