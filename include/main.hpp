@@ -18,7 +18,7 @@ struct Params {
   std::string URL;        // srt ссылка
   std::string filename;   // имя файла
   std::string ip_address; // адрес сервера
-  uint16_t port;          // порт сервера
-  uint64_t size;          // размер в мегабайтах который указывает пользователь
-  bool err_state;         // состояние ошибки
+  uint16_t port{0};       // порт сервера
+  uint64_t size{0};       // размер в мегабайтах который указывает пользователь
+  bool err_state{false};  // состояние ошибки
 };
