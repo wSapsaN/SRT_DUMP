@@ -52,10 +52,6 @@ user@pc:~/SRT_DUMP/build $ g++ -std=c++17 -O2 ../source/main.cpp ../source/clien
     -lsrt -lssl -lcrypto -lpthread -o srt_dump
 ```
 
-Скоро выйдет Dockerfile для сборки под ldd версии 2.31.
-Под эту версию и задумывался данный проект.
-Но сборка указанна выше должна пройти и на 2.35 версии.
-
 ## Как локально провести тест?
 
 Для локальной проверки вы можете запустить ffmpeg для раздачи потока по SRT протоколу:
@@ -84,3 +80,15 @@ ffmpeg -re -i rio.mp4 -c copy -f mpegts "srt://192.168.0.43:2020?mode=listener"
 ```
 
 ![alt text](img/image.png)
+
+## Build via Docker
+
+К проекту как видно добавлен Dockerfile.
+Это нужно, чтобы собрать проект с ldd версией 2.31.
+
+Команда сборки:
+```bash
+docker build --output type=local,dest=. --target export .
+```
+
+![docker build](img/docker.png)
