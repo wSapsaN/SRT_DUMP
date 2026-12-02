@@ -1,6 +1,6 @@
 #include "client_srt.hpp"
 
-#define BUFFER_SIZE 1456 // Стандартный размер пакета для MPEG-TS/SRT
+#define BUFFER_SIZE 65536 // Стандартный размер пакета для MPEG-TS/SRT
 
 int client_pull(const std::unique_ptr<Params>& param) {
     if (param->URL.empty() || param->filename.empty())
@@ -25,6 +25,10 @@ int client_pull(const std::unique_ptr<Params>& param) {
         srt_cleanup();
         return 1;
     }
+
+    int tmo = 3000;
+    srt_setsockflag(sock, SRTO_RCVTIMEO, &tmo, sizeof(tmo));
+    srt_setsockflag(sock, SRTO_CONNTIMEO, &tmo, sizeof(tmo));
 
     // Настройка адреса сервера (куда подключаемся)
     struct sockaddr_in server_addr;
@@ -66,6 +70,8 @@ int client_pull(const std::unique_ptr<Params>& param) {
         srt_cleanup();
         return 1;
     }
+
+    setvbuf(file, nullptr, _IOFBF, 1 << 20);
 
     char buffer[BUFFER_SIZE];
     uint64_t total_bytes = 0;
