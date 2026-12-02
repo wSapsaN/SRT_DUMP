@@ -41,6 +41,7 @@ int client_pull(const std::unique_ptr<Params>& param) {
     int timeoute = 5000;
     if (srt_setsockopt(sock, 0, SRTO_CONNTIMEO, &timeoute, sizeof(timeoute)) == SRT_ERROR)
     {
+        srt_close(sock);
         fprintf(stderr, "setsockopt failed: %s\n", srt_getlasterror_str());
         return 1;
     }
@@ -67,12 +68,10 @@ int client_pull(const std::unique_ptr<Params>& param) {
     }
 
     char buffer[BUFFER_SIZE];
-    long long total_bytes = 0;
+    uint64_t total_bytes = 0;
 
-    int bytes_received = param->counter;
     // Цикл чтения из сокета и записи в файл
     while (true) {
-        // srt_recvmsg4 принимает данные. Для потокового видео этого достаточно
         int bytes_received = srt_recv(sock, buffer, BUFFER_SIZE);
         
         if (bytes_received > 0) {
@@ -85,7 +84,7 @@ int client_pull(const std::unique_ptr<Params>& param) {
                 fflush(stdout);
             }
 
-            if (total_bytes >= param->counter) { break; }
+            if (total_bytes >= param->size) { break; }
             
         } else if (bytes_received == SRT_ERROR) {
             int reason = srt_getlasterror(NULL);
@@ -104,16 +103,16 @@ int client_pull(const std::unique_ptr<Params>& param) {
     srt_close(sock);
     srt_cleanup();
 
-    if (param->filename == "/dev/null")
+    if (param->filename == FILE_OUT)
     { 
-        printf("\nПоток был направлен в /dev/null\n");
+        printf("\nПоток был направлен в %s\n", FILE_OUT);
         return 0;
     } else if (total_bytes == 0) {
         printf("\nПринято 0 байт.\n");
         return 0;
     }
     
-    printf("Файл сохранен как %s. Всего байт: %lld\n", param->filename.c_str(), total_bytes);
+    printf("Файл сохранен как %s. Всего байт: %" PRIu64"\n", param->filename.c_str(), total_bytes);
 
     return 0;
 }

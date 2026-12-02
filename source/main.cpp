@@ -10,7 +10,7 @@ void tutorial() {
   printf("\t-u Ссылка на источник типа srt://127.0.0.1:2020\n");
   printf("\nНе обязательные флаги:\n");
   printf("\t-s Количество принимаемых чанков в мегабайтах. - По умолчанию 1 мегабайт\n");
-  printf("\t-f Имя файла в который записывается полезная нагрузка. - По умолчанию /dev/null\n");
+  printf("\t-f Имя файла в который записывается полезная нагрузка. - По умолчанию %s\n", FILE_OUT);
 }
 
 bool check_port_range(const std::string port) {
@@ -18,7 +18,7 @@ bool check_port_range(const std::string port) {
   // Если выходим, то возвращаем 1, иначе 0
 
   int dig_port = std::stoi(port);
-  if (dig_port > MAX_PORT_RANGE) {
+  if (dig_port > MAX_PORT_RANGE || dig_port <= 0) {
     printf("Число порта выходит за рамки общих допустимых диапазон сетевых портов.\n");
     return 1;
   }
@@ -130,7 +130,7 @@ bool check_url(std::unique_ptr<Params>& param, char* link) {
       }
       // Максимальное значение адреса можно представить так 255.255.255.255
       // в нем 14 символов, если мы перевалили за это число а флага для порта так и 
-      // не увидели, то в ссылке есть ошибка и фукнция об этом скажет
+      // не увидели, то в ссылке есть ошибка и функция об этом скажет
       if (ip.size() > 14) {
         printf("Неверный формат ссылки: %s\n", link);
         printf("Верный формат: srt://<ip>:<port>\n");
@@ -232,13 +232,13 @@ bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
         param->err_state = 1;
         return 1;
       }
-    } else if (std::strcmp(argv[i], "-s") == 0 && !param->counter) {
+    } else if (std::strcmp(argv[i], "-s") == 0 && !param->size) {
       if (argc == (i+1) || argv[i+1][0] == '-') continue;
 
       char* end = nullptr;
       long value = std::strtol(argv[i+1], &end, 10);
       if (end != argv[i+1] && *end == '\0') {
-        param->counter = static_cast<int>(value) * MEGABYTE;
+        param->size = static_cast<uint64_t>(value) * MEGABYTE;
       }
     } else if (std::strcmp(argv[i], "-f") == 0 && param->filename.empty()) {
       if (argc == (i+1) || argv[i+1][0] == '-') continue;
@@ -283,13 +283,13 @@ int main(int argc, char* argv[]) {
   // если имя файла не было задано, 
   // то устанавливаем значение по умолчанию
   if (p->filename.empty()) {
-    std::string defaultFilename = "/dev/null";
+    std::string defaultFilename = FILE_OUT;
     p->filename = defaultFilename;
   }
 
   // если число итераций не указано,
   // то устанавливаем значение по умолчанию
-  if (p->counter == 0) { p->counter = MEGABYTE; } // значение по умолчанию 1 мегабайт
+  if (p->size == 0) { p->size = MEGABYTE; } // значение по умолчанию 1 мегабайт
 
   // отладка
   // printf("%s -> %s\n", p->URL.c_str(), p->filename.c_str());
