@@ -32,7 +32,7 @@ RUN g++ -std=c++17 -O2 source/main.cpp source/client_srt.cpp -I include/ \
 
 # Проверяем, что не прихватилось ничего новее glibc 2.31
 RUN ldd --version | head -1 \
-    && objdump -T build/srt_dump | grep GLIBC_ | awk '{print $5}' | sort -u
+    && objdump -T srt_dump | grep GLIBC_ | awk '{print $5}' | sort -u
 
 # ---------- Стадия рантайма ----------
 FROM ubuntu:20.04
