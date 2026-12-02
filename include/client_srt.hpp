@@ -3,5 +3,7 @@
 #include <srt/srt.h>
 #include "main.hpp"
 
+#pragma once
+
 // Функция которая скачивает пакеты по srt
-int clinet_pull(std::unique_ptr<Params>& param);
+int client_pull(std::unique_ptr<Params>& param);

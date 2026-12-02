@@ -2,7 +2,7 @@
 
 #define BUFFER_SIZE 1456 // Стандартный размер пакета для MPEG-TS/SRT
 
-int clinet_pull(std::unique_ptr<Params>& param) {
+int client_pull(std::unique_ptr<Params>& param) {
     if (param->URL.empty() || param->filename.empty())
     {
         fprintf(stderr, "Отсутствуют обязательнные данные.\n");

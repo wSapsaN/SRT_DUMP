@@ -297,7 +297,7 @@ int main(int argc, char* argv[]) {
 
   // вызываем клиента и передаем ему структуру с данными
   // для получения srt потока.
-  clinet_pull(p);
+  client_pull(p);
 
   return 0;
 }
