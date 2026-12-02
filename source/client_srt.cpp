@@ -47,21 +47,8 @@ int clinet_pull(std::unique_ptr<Params>& param) {
 
     // Подключение к серверу (Режим Caller включен по умолчанию при srt_connect)
     printf("Подключение к %s:%d...\n", param->ip_address.c_str(), param->port);
-    int ret = -1;
-    try
-    {
-        ret = srt_connect(sock, (struct sockaddr*)&server_addr, sizeof(server_addr));
-    }
-    catch(...)
-    {
-        // fprintf(stderr, "Исключение из SRT: %s\n", e.what());
-        fprintf(stderr, "Код ошибки SRT: %d (%s)\n",
-                srt_getlasterror(NULL), srt_getlasterror_str());
-        srt_close(sock);
-        return 1;
-    }
     
-    
+    int ret = srt_connect(sock, (struct sockaddr*)&server_addr, sizeof(server_addr));
     if (ret == SRT_ERROR) {
         fprintf(stderr, "Ошибка подключения: %s\n", srt_getlasterror_str());
         srt_close(sock);
@@ -84,18 +71,22 @@ int clinet_pull(std::unique_ptr<Params>& param) {
 
     int bytes_received = param->counter;
     // Цикл чтения из сокета и записи в файл
-    for (unsigned int i = 0; i < bytes_received; i++) {
+    while (true) {
         // srt_recvmsg4 принимает данные. Для потокового видео этого достаточно
-        int bytes_received = srt_recvmsg(sock, buffer, BUFFER_SIZE);
+        int bytes_received = srt_recv(sock, buffer, BUFFER_SIZE);
         
         if (bytes_received > 0) {
             fwrite(buffer, 1, bytes_received, file);
             total_bytes += bytes_received;
+
             // Выводим прогресс в консоль без спама (каждые ~1 МБ)
             if (total_bytes % (1024 * 1024) < BUFFER_SIZE) {
                 printf("Принято: %.2f МБ\r", (double)total_bytes / (1024 * 1024));
                 fflush(stdout);
             }
+
+            if (total_bytes >= param->counter) { break; }
+            
         } else if (bytes_received == SRT_ERROR) {
             int reason = srt_getlasterror(NULL);
             // Если поток просто закончился (EOF) или сервер отключился
@@ -112,6 +103,16 @@ int clinet_pull(std::unique_ptr<Params>& param) {
     fclose(file);
     srt_close(sock);
     srt_cleanup();
+
+    if (param->filename == "/dev/null")
+    { 
+        printf("\nПоток был направлен в /dev/null\n");
+        return 0;
+    } else if (total_bytes == 0) {
+        printf("\nПринято 0 байт.\n");
+        return 0;
+    }
+    
     printf("Файл сохранен как %s. Всего байт: %lld\n", param->filename.c_str(), total_bytes);
 
     return 0;
