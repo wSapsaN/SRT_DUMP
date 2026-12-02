@@ -4,6 +4,7 @@
 #include <cstring>
 #include <srt/srt.h>
 #include <cinttypes>
+#include <csignal>
 #include "main.hpp"
 
 

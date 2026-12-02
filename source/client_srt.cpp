@@ -2,6 +2,17 @@
 
 #define BUFFER_SIZE 65536 // Стандартный размер пакета для MPEG-TS/SRT
 
+namespace {
+    // флаг срабатывания сигнала
+    volatile std::sig_atomic_t q_stop = 0;
+
+    // обработчик сигнала который меняет значение флага
+    void signal_handler(int) {
+        q_stop = 1;
+    }
+}
+
+
 int client_pull(const std::unique_ptr<Params>& param) {
     if (param->URL.empty() || param->filename.empty())
     {
@@ -42,14 +53,6 @@ int client_pull(const std::unique_ptr<Params>& param) {
         return 1;
     }
 
-    int timeoute = 5000;
-    if (srt_setsockopt(sock, 0, SRTO_CONNTIMEO, &timeoute, sizeof(timeoute)) == SRT_ERROR)
-    {
-        srt_close(sock);
-        fprintf(stderr, "setsockopt failed: %s\n", srt_getlasterror_str());
-        return 1;
-    }
-
     // Подключение к серверу (Режим Caller включен по умолчанию при srt_connect)
     printf("Подключение к %s:%d...\n", param->ip_address.c_str(), param->port);
     
@@ -76,8 +79,12 @@ int client_pull(const std::unique_ptr<Params>& param) {
     char buffer[BUFFER_SIZE];
     uint64_t total_bytes = 0;
 
+    // нужно обрабатывать сигналы чтобы записть все, что попала в кеш.
+    std::signal(SIGINT, signal_handler);
+    std::signal(SIGTERM, signal_handler);
+
     // Цикл чтения из сокета и записи в файл
-    while (true) {
+    while (!q_stop) {
         int bytes_received = srt_recv(sock, buffer, BUFFER_SIZE);
         
         if (bytes_received > 0) {
@@ -93,6 +100,8 @@ int client_pull(const std::unique_ptr<Params>& param) {
             if (total_bytes >= param->size) { break; }
             
         } else if (bytes_received == SRT_ERROR) {
+            if (q_stop) { break; } // выходим из цикла и освобождаем ресурсы
+
             int reason = srt_getlasterror(NULL);
             // Если поток просто закончился (EOF) или сервер отключился
             if (reason == SRT_ECONNLOST || reason == SRT_ENOCONN) {
