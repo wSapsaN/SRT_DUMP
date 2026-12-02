@@ -63,7 +63,7 @@ ffmpeg -re -i <mp4 file> -c copy -f mpegts "srt://127.0.0.1:2020?mode=listener"
 ```bash
 ./srt_dump -u srt://127.0.0.1:2020 -s 20 -f video.ts # примет 20 мегабайт и направит их в video.ts
 ./srt_dump -u srt://127.0.0.1:2020 -s 20 # примет 20 мегабайт и направит их в /dev/null
-./srt_dump -u srt://127.0.0.1:2020 # примет 5 мегабайт и направит их в /dev/null
+./srt_dump -u srt://127.0.0.1:2020 # примет 1 мегабайт и направит их в /dev/null
 ```
 
 Пример того как это выглядит в живую:
