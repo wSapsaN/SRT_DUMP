@@ -197,6 +197,11 @@ bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
       if (argc == (i+1) || argv[i+1][0] == '-') continue;
 
       param->filename = argv[i+1];
+    
+    } else if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
+      tutorial();
+      return 1;
+
     } else {
       fprintf(stderr, "Вы указали неизвестный флаг.\n\nHelp:\n");
       tutorial();
