@@ -59,7 +59,7 @@ int client_pull(const std::unique_ptr<Params>& param) {
     srt_close(sock);
     srt_cleanup();
     
-    return EXIT_SUCCESS;
+    return EXIT_FAILURE;
   }
 
   // Подключение к серверу (Режим Caller включен по умолчанию при srt_connect)
@@ -71,7 +71,7 @@ int client_pull(const std::unique_ptr<Params>& param) {
     srt_close(sock);
     srt_cleanup();
     
-    return EXIT_SUCCESS;
+    return EXIT_FAILURE;
   }
   printf("Успешно подключено! Принимаем поток...\n");
 
@@ -82,7 +82,7 @@ int client_pull(const std::unique_ptr<Params>& param) {
     srt_close(sock);
     srt_cleanup();
     
-    return EXIT_SUCCESS;
+    return EXIT_FAILURE;
   }
 
   setvbuf(file, nullptr, _IOFBF, 1 << 20);
