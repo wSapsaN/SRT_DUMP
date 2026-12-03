@@ -22,7 +22,7 @@ RUN git clone --depth 1 --branch v1.5.4 https://github.com/Haivision/srt.git /tm
 COPY . /src
 WORKDIR /src
 
-RUN g++ -std=c++17 -O2 source/main.cpp source/client_srt.cpp -I include/ \
+RUN g++ -std=c++17 -O2 -Wall -Wextra source/main.cpp source/client_srt.cpp -I include/ \
     -I/usr/local/include \
     /usr/local/lib/libsrt.a \
     /usr/lib/x86_64-linux-gnu/libssl.a \
