@@ -13,18 +13,18 @@ void tutorial() {
   printf("\t-f Имя файла в который записывается полезная нагрузка. - По умолчанию %s\n", FILE_OUT);
 }
 
-bool check_port_range(const std::string port) {
-  // Просматриваем не выходит ли порт за границы обще допустимых диапазонов сетевых портов
-  // Если выходим, то возвращаем 1, иначе 0
+// bool check_port_range(const std::string port) {
+//   // Просматриваем не выходит ли порт за границы обще допустимых диапазонов сетевых портов
+//   // Если выходим, то возвращаем 1, иначе 0
 
-  int dig_port = std::stoi(port);
-  if (dig_port > MAX_PORT_RANGE || dig_port <= 0) {
-    printf("Число порта выходит за рамки общих допустимых диапазон сетевых портов.\n");
-    return 1;
-  }
+//   int dig_port = std::stoi(port);
+//   if (dig_port > MAX_PORT_RANGE || dig_port <= 0) {
+//     printf("Число порта выходит за рамки общих допустимых диапазон сетевых портов.\n");
+//     return 1;
+//   }
 
-  return 0;
-}
+//   return 0;
+// }
 
 bool check_url(std::unique_ptr<Params>& param, char* link) {
   // проверка ссылки
@@ -39,6 +39,8 @@ bool check_url(std::unique_ptr<Params>& param, char* link) {
   bool f_srt = 1;
   bool f_ip = 0;
   bool f_port = 0;
+
+  unsigned int dns_detect = 0;
 
   // пробигаемся по ссылке
   for (int i = 0; i < size_url; i++) {
@@ -67,30 +69,37 @@ bool check_url(std::unique_ptr<Params>& param, char* link) {
         f_ip = 0;
         f_port = 1;
 
+        if (dns_detect > 3)
+        {
+          fprintf(stderr, "DNS не поддерживается данной утилитой.\n");
+          return 1;
+        }
+        
+
         param->ip_address = ip;
         continue;
       }
+
+      if (!std::isdigit(link[i])) { dns_detect++; }
+      
 
       ip += link[i];
     }
 
   }
 
-  if (!f_port)
-  {
-    return 1;
-  }
+  if (!f_port) { return 1; }
   
 
   return 0;
 }
 
-void wrParamsPort(std::unique_ptr<Params>& param) {
+bool wrParamsPort(std::unique_ptr<Params>& param) {
   // Функция нужна для того, чтобы из ссылки достать порт
   // и записать его в структуру uint16_t
 
   // функция не может работать если нет ссылки
-  if (param->URL.empty()) { return; }
+  if (param->URL.empty()) { return 1; }
 
   std::string tmp_port = "";
   uint16_t result = 0;
@@ -104,6 +113,13 @@ void wrParamsPort(std::unique_ptr<Params>& param) {
     { // копируем номер порта
       tmp_port += param->URL[i];
     }
+
+    if (param->URL[i] == '#' || param->URL[i] == '&')
+    {
+      fprintf(stderr, "Ссылка не должна содержать каких либо параметров, в том числе и ключ\n");
+      fprintf(stderr, "шифрования, он не поддерживается в даннxой версии\n");
+      return 1;
+    }
     
     // как видно в условии цикла i = 5, далее мы ищем :
     // после которого как правило указан порт
@@ -115,8 +131,10 @@ void wrParamsPort(std::unique_ptr<Params>& param) {
   auto [ptr, ec] = std::from_chars(tmp_port.data(), tmp_port.data() + tmp_port.size(), result);
   if (ec == std::errc() && ptr == tmp_port.data() + tmp_port.size()) {
     param->port = result;
-    return;
+    return 0;
   }
+
+  return 1;
 }
 
 bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
@@ -130,7 +148,7 @@ bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
       if (check_url(param, argv[i+1]) == 0) {
         param->URL = argv[i+1];
         
-        wrParamsPort(param);
+        if (wrParamsPort(param)) { return 1; }
 
         continue;
       } else { 
