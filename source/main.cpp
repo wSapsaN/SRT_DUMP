@@ -23,7 +23,7 @@ bool check_url(std::unique_ptr<Params>& param, char* link) {
     // как можно видеть минимальная длина ссылки 15 символов.
 
     fprintf(stderr, "Вы передали не полноценную ссылку: %s\n", link);
-    return 1;
+    return EXIT_FAILURE;
   }
   
   // временные переменные
@@ -44,7 +44,7 @@ bool check_url(std::unique_ptr<Params>& param, char* link) {
     if (f_srt) {
       if (i > 5) { // если протокол набрал более нужного, значит ссылка неверная
         printf("Неверный протокол.\n");
-        return 1;
+        return EXIT_FAILURE;
       }
 
       // копируем данные
@@ -67,7 +67,7 @@ bool check_url(std::unique_ptr<Params>& param, char* link) {
         if (dns_detect > 3)
         {
           fprintf(stderr, "DNS не поддерживается данной утилитой.\n");
-          return 1;
+          return EXIT_FAILURE;
         }
         
 
@@ -85,10 +85,10 @@ bool check_url(std::unique_ptr<Params>& param, char* link) {
 
   if (!f_port) { 
     fprintf(stderr, "Порт не был найден в ссылке: %s\n", link);
-    return 1;
+    return EXIT_FAILURE;
   }
   
-  return 0;
+  return EXIT_SUCCESS;
 }
 
 bool wrParamsPort(std::unique_ptr<Params>& param) {
@@ -96,7 +96,7 @@ bool wrParamsPort(std::unique_ptr<Params>& param) {
   // и записать его в структуру uint16_t
 
   // функция не может работать если нет ссылки
-  if (param->URL.empty()) { return 1; }
+  if (param->URL.empty()) { return EXIT_FAILURE; }
 
   std::string tmp_port = "";
   uint16_t result = 0;
@@ -115,7 +115,7 @@ bool wrParamsPort(std::unique_ptr<Params>& param) {
     {
       fprintf(stderr, "Ссылка не должна содержать каких либо параметров, в том числе и ключ\n");
       fprintf(stderr, "шифрования, он не поддерживается в данной версии\n");
-      return 1;
+      return EXIT_FAILURE;
     }
     
     // как видно в условии цикла i = 5, далее мы ищем :
@@ -136,24 +136,27 @@ bool wrParamsPort(std::unique_ptr<Params>& param) {
 
   if (ec == std::errc::invalid_argument) {
     fprintf(stderr, "Ошибка парсинга порта: '%s' не является числом\n", tmp_port.c_str());
-    return 1;
+    
+    return EXIT_FAILURE;
   }
   
   if (ec == std::errc::result_out_of_range) {
     fprintf(stderr, "Ошибка: порт '%s' вне диапазона 0-65535\n", tmp_port.c_str());
-    return 1;
+    
+    return EXIT_FAILURE;
   }
 
   if (ptr != end) {
     fprintf(stderr, "Ошибка: после порта '%u' остались символы: '%s'\n", 
       static_cast<unsigned>(result), ptr);
     fprintf(stderr, "Данная версия не поддерживает параметров в srt ссылках.\n");
-    return 1;
+    
+    return EXIT_FAILURE;
   }
   
   param->port = result;
 
-  return 0;
+  return EXIT_SUCCESS;
 }
 
 bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
@@ -167,12 +170,12 @@ bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
       if (check_url(param, argv[i+1]) == 0) {
         param->URL = argv[i+1];
         
-        if (wrParamsPort(param)) { return 1; }
+        if (wrParamsPort(param)) { return EXIT_FAILURE; }
 
         continue;
       } else { 
         param->err_state = 1;
-        return 1;
+        return EXIT_FAILURE;
       }
     } else if (std::strcmp(argv[i], "-s") == 0 && !param->size) {
       if (argc == (i+1) || argv[i+1][0] == '-') continue;
@@ -184,13 +187,13 @@ bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
       if (ptr == end && ec != std::errc::invalid_argument && ec != std::errc::result_out_of_range) {
         if (out < 1) {
           fprintf(stderr, "Размер файла не может быть меньше 1 байта.\n");
-          return 1;
+          return EXIT_FAILURE;
         }
         
         param->size = out * MEGABYTE;
       } else {
         fprintf(stderr, "Ошибка в указанном числе размера конечного файла.\n");
-        return 1;
+        return EXIT_FAILURE;
       }
 
     } else if (std::strcmp(argv[i], "-f") == 0 && param->filename.empty()) {
@@ -200,16 +203,16 @@ bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
     
     } else if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
       tutorial();
-      return 1;
+      return EXIT_FAILURE;
 
-    } else {
+    } else if (argv[i][0] == '-') {
       fprintf(stderr, "Вы указали неизвестный флаг.\n\nHelp:\n");
       tutorial();
-      return 1;
+      return EXIT_FAILURE;
     }
   } 
 
-  return 0;
+  return EXIT_SUCCESS;
 }
 
 int main(int argc, char* argv[]) {
@@ -218,7 +221,7 @@ int main(int argc, char* argv[]) {
   // завершаем работу программы.
   if (argc == 1) {
     tutorial();
-    return 0;
+    return EXIT_FAILURE;
   }
 
   // создаем переменную с умным указателем
@@ -228,18 +231,19 @@ int main(int argc, char* argv[]) {
   p->err_state = 0;
  
   // парсим аргументы
-  if (pars_argv(p, argc, argv)) { return 1; }
+  if (pars_argv(p, argc, argv)) { return EXIT_FAILURE; }
 
   // если где то произошла ошибка,
   // то очищаем кучу и завершаем выполнения кода.
-  if (p->err_state) { return 1; }
+  if (p->err_state) { return EXIT_FAILURE; }
 
   // в случае отсутствия ссылки говорим об этом и
   // завершаем выполнения кода.
   if (p->URL.empty()) {
     printf("Вы не указали ссылку на источник srt.\n");
-    printf("Вызовите тулз без параметров для получения справки.\n");
-    return 1;
+    printf("Пример: -u srt://127.0.0.1:2020\n");
+    
+    return EXIT_FAILURE;
   }
 
   // если имя файла не было задано, 
