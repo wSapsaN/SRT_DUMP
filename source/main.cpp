@@ -13,23 +13,18 @@ void tutorial() {
   printf("\t-f Имя файла в который записывается полезная нагрузка. - По умолчанию %s\n", FILE_OUT);
 }
 
-// bool check_port_range(const std::string port) {
-//   // Просматриваем не выходит ли порт за границы обще допустимых диапазонов сетевых портов
-//   // Если выходим, то возвращаем 1, иначе 0
-
-//   int dig_port = std::stoi(port);
-//   if (dig_port > MAX_PORT_RANGE || dig_port <= 0) {
-//     printf("Число порта выходит за рамки общих допустимых диапазон сетевых портов.\n");
-//     return 1;
-//   }
-
-//   return 0;
-// }
-
 bool check_url(std::unique_ptr<Params>& param, char* link) {
   // проверка ссылки
 
   int size_url = strlen(link);
+  if (size_url < 15)
+  {
+    // srt://0.0.0.0:0
+    // как можно видеть минимальная длина ссылки 15 символов.
+
+    fprintf(stderr, "Вы передали не полноценную ссылку: %s\n", link);
+    return 1;
+  }
   
   // временные переменные
   std::string srt;  // хранится протокол
@@ -93,7 +88,6 @@ bool check_url(std::unique_ptr<Params>& param, char* link) {
     return 1;
   }
   
-
   return 0;
 }
 
@@ -153,6 +147,7 @@ bool wrParamsPort(std::unique_ptr<Params>& param) {
   if (ptr != end) {
     fprintf(stderr, "Ошибка: после порта '%u' остались символы: '%s'\n", 
       static_cast<unsigned>(result), ptr);
+    fprintf(stderr, "Данная версия не поддерживает параметров в srt ссылках.\n");
     return 1;
   }
   
@@ -182,17 +177,32 @@ bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
     } else if (std::strcmp(argv[i], "-s") == 0 && !param->size) {
       if (argc == (i+1) || argv[i+1][0] == '-') continue;
 
-      char* end = nullptr;
-      long value = std::strtol(argv[i+1], &end, 10);
-      if (end != argv[i+1] && *end == '\0') {
-        param->size = static_cast<uint64_t>(value) * MEGABYTE;
+      uint64_t out = 0;
+      const char* end = argv[i+1] + strlen(argv[i+1]);
+
+      auto [ptr, ec] = std::from_chars(argv[i+1], end, out);
+      if (ptr == end && ec != std::errc::invalid_argument && ec != std::errc::result_out_of_range) {
+        if (out < 1) {
+          fprintf(stderr, "Размер файла не может быть меньше 1 байта.\n");
+          return 1;
+        }
+        
+        param->size = out * MEGABYTE;
+      } else {
+        fprintf(stderr, "Ошибка в указанном числе размера конечного файла.\n");
+        return 1;
       }
+
     } else if (std::strcmp(argv[i], "-f") == 0 && param->filename.empty()) {
       if (argc == (i+1) || argv[i+1][0] == '-') continue;
 
       param->filename = argv[i+1];
+    } else {
+      fprintf(stderr, "Вы указали неизвестный флаг.\n\nHelp:\n");
+      tutorial();
+      return 1;
     }
-  }
+  } 
 
   return 0;
 }
