@@ -88,7 +88,10 @@ bool check_url(std::unique_ptr<Params>& param, char* link) {
 
   }
 
-  if (!f_port) { return 1; }
+  if (!f_port) { 
+    fprintf(stderr, "Порт не был найден в ссылке: %s\n", link);
+    return 1;
+  }
   
 
   return 0;
@@ -117,7 +120,7 @@ bool wrParamsPort(std::unique_ptr<Params>& param) {
     if (param->URL[i] == '#' || param->URL[i] == '&')
     {
       fprintf(stderr, "Ссылка не должна содержать каких либо параметров, в том числе и ключ\n");
-      fprintf(stderr, "шифрования, он не поддерживается в даннxой версии\n");
+      fprintf(stderr, "шифрования, он не поддерживается в данной версии\n");
       return 1;
     }
     
@@ -127,14 +130,35 @@ bool wrParamsPort(std::unique_ptr<Params>& param) {
     if (param->URL[i] == ':') { trigger = 1; }
   }
 
+  const char* begin = tmp_port.data();
+  const char* end   = tmp_port.data() + tmp_port.size();
+
   // нужно получить из string uint16_t и записать её в структуру для дальнейшего использования
-  auto [ptr, ec] = std::from_chars(tmp_port.data(), tmp_port.data() + tmp_port.size(), result);
-  if (ec == std::errc() && ptr == tmp_port.data() + tmp_port.size()) {
-    param->port = result;
-    return 0;
+  auto [ptr, ec] = std::from_chars(begin, end, result);
+  // if (ec == std::errc() && ptr == tmp_port.data() + tmp_port.size()) {
+  //   param->port = result;
+  //   return 0;
+  // }
+
+  if (ec == std::errc::invalid_argument) {
+    fprintf(stderr, "Ошибка парсинга порта: '%s' не является числом\n", tmp_port.c_str());
+    return 1;
+  }
+  
+  if (ec == std::errc::result_out_of_range) {
+    fprintf(stderr, "Ошибка: порт '%s' вне диапазона 0-65535\n", tmp_port.c_str());
+    return 1;
   }
 
-  return 1;
+  if (ptr != end) {
+    fprintf(stderr, "Ошибка: после порта '%u' остались символы: '%s'\n", 
+      static_cast<unsigned>(result), ptr);
+    return 1;
+  }
+  
+  param->port = result;
+
+  return 0;
 }
 
 bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
