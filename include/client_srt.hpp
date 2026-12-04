@@ -9,4 +9,4 @@
 
 
 // Функция которая скачивает пакеты по srt
-int client_pull(const std::unique_ptr<Params>& param);
+int client_pull(const Params& param);

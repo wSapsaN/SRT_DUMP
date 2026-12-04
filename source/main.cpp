@@ -13,7 +13,7 @@ void tutorial() {
   printf("\t-f Имя файла в который записывается полезная нагрузка. - По умолчанию %s\n", FILE_OUT);
 }
 
-bool check_url(std::unique_ptr<Params>& param, char* link) {
+bool check_url(Params& param, char* link) {
   // проверка ссылки
 
   int size_url = strlen(link);
@@ -71,7 +71,7 @@ bool check_url(std::unique_ptr<Params>& param, char* link) {
         }
         
 
-        param->ip_address = ip;
+        param.ip_address = ip;
         continue;
       }
 
@@ -91,12 +91,12 @@ bool check_url(std::unique_ptr<Params>& param, char* link) {
   return EXIT_SUCCESS;
 }
 
-bool wrParamsPort(std::unique_ptr<Params>& param) {
+bool wrParamsPort(Params& param) {
   // Функция нужна для того, чтобы из ссылки достать порт
   // и записать его в структуру uint16_t
 
   // функция не может работать если нет ссылки
-  if (param->URL.empty()) { return EXIT_FAILURE; }
+  if (param.URL.empty()) { return EXIT_FAILURE; }
 
   std::string tmp_port = "";
   uint16_t result = 0;
@@ -104,14 +104,14 @@ bool wrParamsPort(std::unique_ptr<Params>& param) {
   bool trigger = 0;
 
   // бежим по ссылке
-  for (size_t i = 5; i < param->URL.size(); i++)
+  for (size_t i = 5; i < param.URL.size(); i++)
   {
     if (trigger)
     { // копируем номер порта
-      tmp_port += param->URL[i];
+      tmp_port += param.URL[i];
     }
 
-    if (param->URL[i] == '#' || param->URL[i] == '&')
+    if (param.URL[i] == '#' || param.URL[i] == '&')
     {
       fprintf(stderr, "Ссылка не должна содержать каких либо параметров, в том числе и ключ\n");
       fprintf(stderr, "шифрования, он не поддерживается в данной версии\n");
@@ -121,7 +121,7 @@ bool wrParamsPort(std::unique_ptr<Params>& param) {
     // как видно в условии цикла i = 5, далее мы ищем :
     // после которого как правило указан порт
     // отмечаем флаг и копируем номер порта.
-    if (param->URL[i] == ':') { trigger = 1; }
+    if (param.URL[i] == ':') { trigger = 1; }
   }
 
   const char* begin = tmp_port.data();
@@ -154,30 +154,30 @@ bool wrParamsPort(std::unique_ptr<Params>& param) {
     return EXIT_FAILURE;
   }
   
-  param->port = result;
+  param.port = result;
 
   return EXIT_SUCCESS;
 }
 
-bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
+bool pars_argv(Params& param, int argc, char* argv[]) {
   // Функция для парсинга аргументов передаваемые пользователем.
   // В случае успеха возвращает 0, иначе 1.
 
   for (int i = 1; i < argc; i++) {
-    if (std::strcmp(argv[i], "-u") == 0 && param->URL.empty()) {
+    if (std::strcmp(argv[i], "-u") == 0 && param.URL.empty()) {
       if (argc == (i+1) || argv[i+1][0] == '-') continue;
 
       if (check_url(param, argv[i+1]) == 0) {
-        param->URL = argv[i+1];
+        param.URL = argv[i+1];
         
         if (wrParamsPort(param)) { return EXIT_FAILURE; }
 
         continue;
       } else { 
-        param->err_state = 1;
+        param.err_state = 1;
         return EXIT_FAILURE;
       }
-    } else if (std::strcmp(argv[i], "-s") == 0 && !param->size) {
+    } else if (std::strcmp(argv[i], "-s") == 0 && !param.size) {
       if (argc == (i+1) || argv[i+1][0] == '-') continue;
 
       uint64_t out = 0;
@@ -190,16 +190,16 @@ bool pars_argv(std::unique_ptr<Params>& param, int argc, char* argv[]) {
           return EXIT_FAILURE;
         }
         
-        param->size = out * MEGABYTE;
+        param.size = out * MEGABYTE;
       } else {
         fprintf(stderr, "Ошибка в указанном числе размера конечного файла.\n");
         return EXIT_FAILURE;
       }
 
-    } else if (std::strcmp(argv[i], "-f") == 0 && param->filename.empty()) {
+    } else if (std::strcmp(argv[i], "-f") == 0 && param.filename.empty()) {
       if (argc == (i+1) || argv[i+1][0] == '-') continue;
 
-      param->filename = argv[i+1];
+      param.filename = argv[i+1];
     
     } else if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
       tutorial();
@@ -225,21 +225,22 @@ int main(int argc, char* argv[]) {
   }
 
   // создаем переменную с умным указателем
-  auto p = std::make_unique<Params>();
-
+  // auto p = std::make_unique<Params>();
+  Params p;
+  
   // статус ошибки который может быть внутри других функций
-  p->err_state = 0;
+  p.err_state = 0;
  
   // парсим аргументы
   if (pars_argv(p, argc, argv)) { return EXIT_FAILURE; }
 
   // если где то произошла ошибка,
   // то очищаем кучу и завершаем выполнения кода.
-  if (p->err_state) { return EXIT_FAILURE; }
+  if (p.err_state) { return EXIT_FAILURE; }
 
   // в случае отсутствия ссылки говорим об этом и
   // завершаем выполнения кода.
-  if (p->URL.empty()) {
+  if (p.URL.empty()) {
     printf("Вы не указали ссылку на источник srt.\n");
     printf("Пример: -u srt://127.0.0.1:2020\n");
     
@@ -248,14 +249,14 @@ int main(int argc, char* argv[]) {
 
   // если имя файла не было задано, 
   // то устанавливаем значение по умолчанию
-  if (p->filename.empty()) {
+  if (p.filename.empty()) {
     std::string defaultFilename = FILE_OUT;
-    p->filename = defaultFilename;
+    p.filename = defaultFilename;
   }
 
   // если число итераций не указано,
   // то устанавливаем значение по умолчанию
-  if (p->size == 0) { p->size = MEGABYTE; } // значение по умолчанию 1 мегабайт
+  if (p.size == 0) { p.size = MEGABYTE; } // значение по умолчанию 1 мегабайт
 
   // отладка
   // printf("%s -> %s\n", p->URL.c_str(), p->filename.c_str());

@@ -12,17 +12,17 @@ namespace {
   }
 }
 
-int client_pull(const std::unique_ptr<Params>& param) {
-  if (param->URL.empty() || param->filename.empty())
+int client_pull(const Params& param) {
+  if (param.URL.empty() || param.filename.empty())
   {
     fprintf(stderr, "Отсутствуют обязательнные данные.\n");
-    fprintf(stderr, "URL: %s.\n", param->URL.c_str());
-    fprintf(stderr, "File name: %s\n", param->filename.c_str());
+    fprintf(stderr, "URL: %s.\n", param.URL.c_str());
+    fprintf(stderr, "File name: %s\n", param.filename.c_str());
     
     return EXIT_FAILURE;
   }
 
-  if (param->port == 0)
+  if (param.port == 0)
   {
     fprintf(stderr, "Ошибка в номере порта.\n");
     
@@ -53,8 +53,8 @@ int client_pull(const std::unique_ptr<Params>& param) {
   struct sockaddr_in server_addr;
   memset(&server_addr, 0, sizeof(server_addr));
   server_addr.sin_family = AF_INET;
-  server_addr.sin_port = htons(param->port);
-  if (inet_pton(AF_INET, param->ip_address.c_str(), &server_addr.sin_addr) <= 0) {
+  server_addr.sin_port = htons(param.port);
+  if (inet_pton(AF_INET, param.ip_address.c_str(), &server_addr.sin_addr) <= 0) {
     fprintf(stderr, "Неверный IP-адрес\n");
     srt_close(sock);
     srt_cleanup();
@@ -63,7 +63,7 @@ int client_pull(const std::unique_ptr<Params>& param) {
   }
 
   // Подключение к серверу (Режим Caller включен по умолчанию при srt_connect)
-  printf("Подключение к %s:%d...\n", param->ip_address.c_str(), param->port);
+  printf("Подключение к %s:%d...\n", param.ip_address.c_str(), param.port);
   
   int ret = srt_connect(sock, (struct sockaddr*)&server_addr, sizeof(server_addr));
   if (ret == SRT_ERROR) {
@@ -76,7 +76,7 @@ int client_pull(const std::unique_ptr<Params>& param) {
   printf("Успешно подключено! Принимаем поток...\n");
 
   // Открытие файла для записи
-  FILE *file = fopen(param->filename.c_str(), "wb");
+  FILE *file = fopen(param.filename.c_str(), "wb");
   if (!file) {
     perror("Не удалось создать файл для записи");
     srt_close(sock);
@@ -108,7 +108,7 @@ int client_pull(const std::unique_ptr<Params>& param) {
         fflush(stdout);
       }
 
-      if (total_bytes >= param->size) { break; }
+      if (total_bytes >= param.size) { break; }
       
     } else if (bytes_received == SRT_ERROR) {
       if (q_stop) { break; } // выходим из цикла и освобождаем ресурсы
@@ -131,7 +131,7 @@ int client_pull(const std::unique_ptr<Params>& param) {
   srt_close(sock);
   srt_cleanup();
 
-  if (param->filename == FILE_OUT)
+  if (param.filename == FILE_OUT)
   { 
     printf("\nПоток был направлен в %s\n", FILE_OUT);
     return EXIT_SUCCESS;
@@ -140,7 +140,7 @@ int client_pull(const std::unique_ptr<Params>& param) {
     return EXIT_SUCCESS;
   }
   
-  printf("Файл сохранен как %s. Всего байт: %" PRIu64"\n", param->filename.c_str(), total_bytes);
+  printf("Файл сохранен как %s. Всего байт: %" PRIu64"\n", param.filename.c_str(), total_bytes);
 
   return EXIT_SUCCESS;
 }
