@@ -94,18 +94,34 @@ int client_pull(const Params& param) {
   std::signal(SIGINT, signal_handler);
   std::signal(SIGTERM, signal_handler);
 
+  uint64_t last_mb = 0;
+
   // Цикл чтения из сокета и записи в файл
   while (!q_stop) {
     int bytes_received = srt_recv(sock, buffer, BUFFER_SIZE);
     
     if (bytes_received > 0) {
-      fwrite(buffer, 1, bytes_received, file);
-      total_bytes += bytes_received;
+      size_t written = fwrite(buffer, 1, bytes_received, file);
+      if (written != static_cast<size_t>(bytes_received))
+      {
+        fprintf(stderr, "Ошибка записи в файл: записано %zu из %d байт\n", written, bytes_received);
+        fprintf(stderr, "Рекомендуется проверить доступность места на диске.\n");
+        fclose(file);
+        srt_close(sock);
+        srt_cleanup();
 
-      // Выводим прогресс в консоль без спама (каждые ~1 МБ)
-      if (total_bytes % (1024 * 1024) < BUFFER_SIZE) {
+        return EXIT_FAILURE;
+      }
+      
+      total_bytes += bytes_received;
+      uint64_t mb = total_bytes / (1024 * 1024);
+
+      // Выводим прогресс в консоль
+      if (mb != last_mb) {
         printf("Принято: %.2f МБ\r", (double)total_bytes / (1024 * 1024));
         fflush(stdout);
+
+        last_mb = total_bytes;
       }
 
       if (total_bytes >= param.size) { break; }
@@ -140,7 +156,7 @@ int client_pull(const Params& param) {
     return EXIT_SUCCESS;
   }
   
-  printf("Файл сохранен как %s. Всего байт: %" PRIu64"\n", param.filename.c_str(), total_bytes);
+  printf("\nФайл сохранен как %s. Всего байт: %" PRIu64"\n", param.filename.c_str(), total_bytes);
 
   return EXIT_SUCCESS;
 }
