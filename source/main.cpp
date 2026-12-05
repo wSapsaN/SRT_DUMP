@@ -13,14 +13,14 @@ void tutorial() {
   printf("\t-f Имя файла в который записывается полезная нагрузка. - По умолчанию %s\n", FILE_OUT);
 }
 
-bool check_url(Params& param, char* link) {
+int check_url(Params& param, char* link) {
   // проверка ссылки
 
   int size_url = strlen(link);
   if (size_url < 15)
   {
     // srt://0.0.0.0:0
-    // как можно видеть минимальная длина ссылки 15 символов.
+    // как можно видеть, что минимальная длина ссылки 15 символов.
 
     fprintf(stderr, "Вы передали не полноценную ссылку: %s\n", link);
     return EXIT_FAILURE;
@@ -88,10 +88,12 @@ bool check_url(Params& param, char* link) {
     return EXIT_FAILURE;
   }
   
+  param.URL = link;
+
   return EXIT_SUCCESS;
 }
 
-bool wrParamsPort(Params& param) {
+int wrParamsPort(Params& param) {
   // Функция нужна для того, чтобы из ссылки достать порт
   // и записать его в структуру uint16_t
 
@@ -129,10 +131,6 @@ bool wrParamsPort(Params& param) {
 
   // нужно получить из string uint16_t и записать её в структуру для дальнейшего использования
   auto [ptr, ec] = std::from_chars(begin, end, result);
-  // if (ec == std::errc() && ptr == tmp_port.data() + tmp_port.size()) {
-  //   param->port = result;
-  //   return 0;
-  // }
 
   if (ec == std::errc::invalid_argument) {
     fprintf(stderr, "Ошибка парсинга порта: '%s' не является числом\n", tmp_port.c_str());
@@ -159,58 +157,62 @@ bool wrParamsPort(Params& param) {
   return EXIT_SUCCESS;
 }
 
-bool pars_argv(Params& param, int argc, char* argv[]) {
+int pars_argv(Params& param, int argc, char* argv[]) {
   // Функция для парсинга аргументов передаваемые пользователем.
   // В случае успеха возвращает 0, иначе 1.
 
-  for (int i = 1; i < argc; i++) {
-    if (std::strcmp(argv[i], "-u") == 0 && param.URL.empty()) {
-      if (argc == (i+1) || argv[i+1][0] == '-') continue;
+  static option long_option[] = {
+    {"url", required_argument, nullptr, 'u'},
+    {"filename", required_argument, nullptr, 'f'},
+    {"size", required_argument, nullptr, 's'},
+    {"help", required_argument, nullptr, 'h'},
+    {nullptr, 0, nullptr, 0}
+  };
 
-      if (check_url(param, argv[i+1]) == 0) {
-        param.URL = argv[i+1];
-        
-        if (wrParamsPort(param)) { return EXIT_FAILURE; }
+  int c;
+  while ((c = getopt_long(argc, argv, "u:f:s:h", long_option, nullptr)) != -1)
+  {
+    switch (c)
+    {
+    case 'u': {
+      if (check_url(param, optarg)) return EXIT_FAILURE;
+      if (wrParamsPort(param))      return EXIT_FAILURE;
+      break;
+    }
 
-        continue;
-      } else { 
-        param.err_state = 1;
-        return EXIT_FAILURE;
-      }
-    } else if (std::strcmp(argv[i], "-s") == 0 && !param.size) {
-      if (argc == (i+1) || argv[i+1][0] == '-') continue;
+    case 'f': param.filename = optarg; break;
 
+    case 's': {
       uint64_t out = 0;
-      const char* end = argv[i+1] + strlen(argv[i+1]);
-
-      auto [ptr, ec] = std::from_chars(argv[i+1], end, out);
+      const char* end = optarg + strlen(optarg);
+  
+      auto [ptr, ec] = std::from_chars(optarg, end, out);
       if (ptr == end && ec != std::errc::invalid_argument && ec != std::errc::result_out_of_range) {
         if (out < 1) {
           fprintf(stderr, "Размер файла не может быть меньше 1 байта.\n");
           return EXIT_FAILURE;
         }
         
+        if (out > UINT64_MAX / MEGABYTE)
+        {
+          fprintf(stderr, "Указан слишком большой размер файла.\n");
+          return EXIT_FAILURE;
+        }
+
         param.size = out * MEGABYTE;
       } else {
         fprintf(stderr, "Ошибка в указанном числе размера конечного файла.\n");
         return EXIT_FAILURE;
       }
+      break;
+    }
 
-    } else if (std::strcmp(argv[i], "-f") == 0 && param.filename.empty()) {
-      if (argc == (i+1) || argv[i+1][0] == '-') continue;
-
-      param.filename = argv[i+1];
+    case 'h': tutorial(); return 2;
     
-    } else if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
-      tutorial();
-      return EXIT_FAILURE;
-
-    } else if (argv[i][0] == '-') {
-      fprintf(stderr, "Вы указали неизвестный флаг.\n\nHelp:\n");
-      tutorial();
+    default:
       return EXIT_FAILURE;
     }
-  } 
+  }
 
   return EXIT_SUCCESS;
 }
@@ -225,19 +227,13 @@ int main(int argc, char* argv[]) {
   }
 
   // создаем переменную с умным указателем
-  // auto p = std::make_unique<Params>();
   Params p;
   
-  // статус ошибки который может быть внутри других функций
-  p.err_state = 0;
- 
   // парсим аргументы
-  if (pars_argv(p, argc, argv)) { return EXIT_FAILURE; }
-
-  // если где то произошла ошибка,
-  // то очищаем кучу и завершаем выполнения кода.
-  if (p.err_state) { return EXIT_FAILURE; }
-
+  int pars_code = 0;
+  if ((pars_code = pars_argv(p, argc, argv)) == 1) { return EXIT_FAILURE; }
+  if (pars_code == 2) return 0;
+  
   // в случае отсутствия ссылки говорим об этом и
   // завершаем выполнения кода.
   if (p.URL.empty()) {
