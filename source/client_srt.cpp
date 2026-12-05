@@ -1,6 +1,6 @@
 #include "client_srt.hpp"
 
-#define BUFFER_SIZE 65536 // Стандартный размер пакета для MPEG-TS/SRT
+#define BUFFER_SIZE 65536
 
 namespace {
   // флаг срабатывания сигнала
@@ -121,7 +121,8 @@ int client_pull(const Params& param) {
         printf("Принято: %.2f МБ\r", (double)total_bytes / (1024 * 1024));
         fflush(stdout);
 
-        last_mb = total_bytes;
+        // last_mb = total_bytes;
+        last_mb = mb;
       }
 
       if (total_bytes >= param.size) { break; }
@@ -133,9 +134,11 @@ int client_pull(const Params& param) {
     
       // Если поток просто закончился (EOF) или сервер отключился
       if (reason == SRT_ECONNLOST || reason == SRT_ENOCONN) {
-          printf("\nТрансляция завершена (соединение закрыто сервером).\n");
+        printf("\nТрансляция завершена (соединение закрыто сервером).\n");
+      } else if (reason == SRT_EASYNCRCV) {
+        fprintf(stderr, "Превышено время ожидания данных от источника.\n");
       } else {
-          fprintf(stderr, "\nОшибка при приеме данных: %s\n", srt_getlasterror_str());
+        fprintf(stderr, "\nОшибка при приеме данных: %s\n", srt_getlasterror_str());
       }
     
       break;
