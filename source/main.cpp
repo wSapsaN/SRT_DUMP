@@ -165,7 +165,7 @@ int pars_argv(Params& param, int argc, char* argv[]) {
     {"url", required_argument, nullptr, 'u'},
     {"filename", required_argument, nullptr, 'f'},
     {"size", required_argument, nullptr, 's'},
-    {"help", required_argument, nullptr, 'h'},
+    {"help", no_argument, nullptr, 'h'},
     {nullptr, 0, nullptr, 0}
   };
 
